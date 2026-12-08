@@ -23,7 +23,6 @@
     "android": {
       "package": "com.nerditia.hrms",
       "softwareKeyboardLayoutMode": "resize",
-      "googleServicesFile": "$GOOGLE_SERVICES_JSON",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
