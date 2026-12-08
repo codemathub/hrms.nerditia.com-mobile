@@ -14,9 +14,12 @@ import { Ionicons } from '@expo/vector-icons'
 import { useAuth } from '../context/AuthContext'
 import api from '../api/client'
 import { KeyboardModalOverlay } from '../components/KeyboardModalOverlay'
+import { useConfirm, useToast } from '../context/ToastContext'
 
 export default function ProfileScreen({ onBack }) {
   const { user, isAdmin, logout, refreshUser } = useAuth()
+  const toast = useToast()
+  const confirm = useConfirm()
 
   // Edit Profile modal state
   const [showEditModal, setShowEditModal] = useState(false)
@@ -39,7 +42,7 @@ export default function ProfileScreen({ onBack }) {
 
   const handleSaveProfile = async () => {
     if (!editName.trim() || !editEmail.trim()) {
-      Alert.alert('Required', 'Name and Email are required.')
+      toast.warning('Name and Email are required.', 'Required')
       return
     }
     setSavingProfile(true)
@@ -51,9 +54,9 @@ export default function ProfileScreen({ onBack }) {
       })
       await refreshUser()
       setShowEditModal(false)
-      Alert.alert('Success', 'Profile information updated successfully!')
+      toast.success('Profile information updated successfully!')
     } catch (err) {
-      Alert.alert('Update Failed', err.response?.data?.detail || 'Could not update profile.')
+      toast.error(err.response?.data?.detail || 'Could not update profile.', 'Update Failed')
     } finally {
       setSavingProfile(false)
     }
@@ -61,11 +64,11 @@ export default function ProfileScreen({ onBack }) {
 
   const handleChangePassword = async () => {
     if (!isAdmin && !currPass.trim()) {
-      Alert.alert('Validation', 'Please enter your current password.')
+      toast.warning('Please enter your current password.', 'Validation')
       return
     }
     if (!newPass.trim() || newPass.trim().length < 6) {
-      Alert.alert('Validation', 'New password must be at least 6 characters.')
+      toast.warning('New password must be at least 6 characters.', 'Validation')
       return
     }
     setChangingPass(true)
@@ -74,25 +77,25 @@ export default function ProfileScreen({ onBack }) {
         current_password: currPass.trim() || null,
         new_password: newPass.trim(),
       })
-      Alert.alert('Success', 'Password updated successfully!')
+      toast.success('Password updated successfully!')
       setCurrPass('')
       setNewPass('')
     } catch (err) {
-      Alert.alert('Failed', err.response?.data?.detail || 'Could not change password.')
+      toast.error(err.response?.data?.detail || 'Could not change password.', 'Failed')
     } finally {
       setChangingPass(false)
     }
   }
 
-  const handleLogout = () => {
-    Alert.alert('Sign Out', 'Are you sure you want to log out of Nerditia HRMS?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Log Out',
-        style: 'destructive',
-        onPress: () => logout(),
-      },
-    ])
+  const handleLogout = async () => {
+    const ok = await confirm({
+      title: 'Sign Out',
+      message: 'Are you sure you want to log out of Nerditia HRMS?',
+      confirmText: 'Log Out',
+      cancelText: 'Cancel',
+      tone: 'danger',
+    })
+    if (ok) logout()
   }
 
   const getRoleLabel = (role) => {

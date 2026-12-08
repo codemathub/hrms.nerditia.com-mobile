@@ -26,12 +26,13 @@ import ImagePreviewModal, {
 } from '../components/ImagePreviewModal'
 import DatePickerModal, { DatePickerField } from '../components/DatePickerModal'
 import { getLocalDateString } from '../utils/date'
-import { useToast } from '../context/ToastContext'
+import { useToast, useConfirm } from '../context/ToastContext'
 import { ListSkeleton } from '../components/Skeleton'
 
 export default function TaskScreen({ onBack, initialParams }) {
   const { isAdmin, hasPermission } = useAuth()
   const toast = useToast()
+  const confirm = useConfirm()
   const canSeeAll = hasPermission('manage_tasks', true)
 
   const [activeTab, setActiveTab] = useState(() => {
@@ -236,29 +237,25 @@ export default function TaskScreen({ onBack, initialParams }) {
 
   // Quick Mark Complete (Admin/Manager)
   const handleCompleteTask = async (task) => {
-    Alert.alert(
-      'Complete Task',
-      `Mark task #${task.task_id} "${task.task_title}" as Completed?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Complete',
-          onPress: async () => {
-            setActionBusy(true)
-            try {
-              await api.patch(`/tasks/${task.task_id}/status`, { status: 'completed' })
-              toast.success(`Task #${task.task_id} marked Completed!`)
-              fetchTasks(false)
-              setShowViewModal(false)
-            } catch (err) {
-              toast.error(err.response?.data?.detail || 'Failed to complete task.')
-            } finally {
-              setActionBusy(false)
-            }
-          },
-        },
-      ]
-    )
+    const ok = await confirm({
+      title: 'Complete Task',
+      message: `Mark task #${task.task_id} "${task.task_title}" as Completed?`,
+      confirmText: 'Complete',
+      cancelText: 'Cancel',
+      tone: 'success',
+    })
+    if (!ok) return
+    setActionBusy(true)
+    try {
+      await api.patch(`/tasks/${task.task_id}/status`, { status: 'completed' })
+      toast.success(`Task #${task.task_id} marked Completed!`)
+      fetchTasks(false)
+      setShowViewModal(false)
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Failed to complete task.')
+    } finally {
+      setActionBusy(false)
+    }
   }
 
   // Open Submit Modal for a task

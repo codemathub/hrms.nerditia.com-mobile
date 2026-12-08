@@ -27,9 +27,11 @@ import ImagePreviewModal, {
 } from '../components/ImagePreviewModal'
 import DatePickerModal from '../components/DatePickerModal'
 import { getLocalDateString } from '../utils/date'
+import { useToast } from '../context/ToastContext'
 
 export default function EODScreen({ onBack, initialParams }) {
   const { user, isAdmin, isHR, hasPermission } = useAuth()
+  const toast = useToast()
   const canViewTeamEOD = hasPermission('view_eod_reports', true)
 
   const [activeTab, setActiveTab] = useState(() => {
@@ -108,7 +110,7 @@ export default function EODScreen({ onBack, initialParams }) {
       if (useCamera) {
         const { status } = await ImagePicker.requestCameraPermissionsAsync()
         if (status !== 'granted') {
-          Alert.alert('Permission Denied', 'Camera permission required to capture document.')
+          toast.warning('Camera permission required to capture document.', 'Permission Denied')
           return
         }
         result = await ImagePicker.launchCameraAsync({ quality: 0.8 })
@@ -138,7 +140,7 @@ export default function EODScreen({ onBack, initialParams }) {
 
   const handleSubmitEOD = async () => {
     if (!taskSummary.trim()) {
-      Alert.alert('Required', 'Please enter your completed work details.')
+      toast.warning('Please enter your completed work details.', 'Required')
       return
     }
 
@@ -164,7 +166,7 @@ export default function EODScreen({ onBack, initialParams }) {
           work_done: taskSummary.trim(),
           attachment_url,
         })
-        Alert.alert('Updated', 'EOD report updated successfully!')
+        toast.success('EOD report updated successfully!', 'Updated')
       } else {
         await api.post('/eod', {
           report_date: getLocalDateString(),
@@ -174,7 +176,7 @@ export default function EODScreen({ onBack, initialParams }) {
           worked_hours: parseFloat(workedHours) || 8.0,
           attachment_url,
         })
-        Alert.alert('Success', "Today's EOD report submitted successfully!")
+        toast.success("Today's EOD report submitted successfully!", 'Submitted')
       }
 
       setShowSubmitModal(false)
@@ -184,7 +186,7 @@ export default function EODScreen({ onBack, initialParams }) {
       setAttachedFile(null)
       fetchEODs()
     } catch (err) {
-      Alert.alert('Submission Error', err.response?.data?.detail || 'Could not submit EOD.')
+      toast.error(err.response?.data?.detail || 'Could not submit EOD.', 'Submission Error')
     } finally {
       setSubmitting(false)
     }

@@ -19,9 +19,12 @@ import { useAutoRefresh } from '../context/SyncContext'
 import api from '../api/client'
 import DailyAttendanceSummaryCard from '../components/DailyAttendanceSummaryCard'
 import { HomeSkeleton } from '../components/Skeleton'
+import { useConfirm, useToast } from '../context/ToastContext'
 
 export default function HomeScreen({ onNavigate }) {
   const { user, isAdmin, isHR, hasPermission } = useAuth()
+  const toast = useToast()
+  const confirm = useConfirm()
   const isManager = Number(user?.user_type) === 2
   const [attData, setAttData] = useState(null)
   const [appSettings, setAppSettings] = useState(null)
@@ -287,7 +290,7 @@ export default function HomeScreen({ onNavigate }) {
     try {
       const coords = await getPunchCoordsIfNeeded()
       if (!coords) {
-        Alert.alert('Location Required', 'Please enable GPS permission to punch in.')
+        toast.warning('Please enable GPS permission to punch in.', 'Location Required')
         return
       }
 
@@ -297,54 +300,49 @@ export default function HomeScreen({ onNavigate }) {
         accuracy: coords.accuracy,
         location_name: coords.location_name || currentAddress,
       })
-      Alert.alert('Success', 'Marked IN successfully! Have a productive day.')
+      toast.success('Marked IN successfully! Have a productive day.', 'Marked IN')
       fetchDashboardData()
     } catch (err) {
-      Alert.alert('Punch In Blocked', err.response?.data?.detail || 'Could not mark in.')
+      toast.error(err.response?.data?.detail || 'Could not mark in.', 'Punch In Blocked')
     } finally {
       punchLockRef.current = false
       setPunching(false)
     }
   }
 
-  const handleMarkOut = () => {
-    Alert.alert(
-      'Confirm Checkout',
-      'Are you sure you want to Mark OUT for the day?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Mark OUT',
-          style: 'destructive',
-          onPress: async () => {
-            if (punchLockRef.current) return
-            punchLockRef.current = true
-            setPunching(true)
-            try {
-              const coords = await getPunchCoordsIfNeeded()
-              if (!coords) {
-                Alert.alert('Location Required', 'Please enable GPS permission to Mark OUT.')
-                return
-              }
+  const handleMarkOut = async () => {
+    const ok = await confirm({
+      title: 'Confirm Checkout',
+      message: 'Are you sure you want to Mark OUT for the day?',
+      confirmText: 'Mark OUT',
+      cancelText: 'Cancel',
+      tone: 'danger',
+    })
+    if (!ok) return
+    if (punchLockRef.current) return
+    punchLockRef.current = true
+    setPunching(true)
+    try {
+      const coords = await getPunchCoordsIfNeeded()
+      if (!coords) {
+        toast.warning('Please enable GPS permission to Mark OUT.', 'Location Required')
+        return
+      }
 
-              await api.post('/attendance/mark-out', {
-                latitude: coords?.latitude,
-                longitude: coords?.longitude,
-                accuracy: coords?.accuracy,
-                location_name: coords?.location_name || currentAddress,
-              })
-              Alert.alert('Checkout Complete', 'Marked OUT successfully! Rest well.')
-              fetchDashboardData()
-            } catch (err) {
-              Alert.alert('Checkout Failed', err.response?.data?.detail || 'Could not mark out.')
-            } finally {
-              punchLockRef.current = false
-              setPunching(false)
-            }
-          },
-        },
-      ]
-    )
+      await api.post('/attendance/mark-out', {
+        latitude: coords?.latitude,
+        longitude: coords?.longitude,
+        accuracy: coords?.accuracy,
+        location_name: coords?.location_name || currentAddress,
+      })
+      toast.success('Marked OUT successfully! Rest well.', 'Checkout Complete')
+      fetchDashboardData()
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Could not mark out.', 'Checkout Failed')
+    } finally {
+      punchLockRef.current = false
+      setPunching(false)
+    }
   }
 
   const handleStartBreak = async (type) => {
@@ -354,7 +352,7 @@ export default function HomeScreen({ onNavigate }) {
     try {
       const coords = appSettings?.geofence_enabled ? await getPunchCoordsIfNeeded() : {}
       if (appSettings?.geofence_enabled && !coords) {
-        Alert.alert('Location Required', 'Please enable GPS permission to start a break.')
+        toast.warning('Please enable GPS permission to start a break.', 'Location Required')
         return
       }
       await api.post('/attendance/break', {
@@ -363,10 +361,10 @@ export default function HomeScreen({ onNavigate }) {
         longitude: coords?.longitude ?? null,
         accuracy: coords?.accuracy ?? null,
       })
-      Alert.alert('Break Started', `Enjoy your ${type === 'lunch' ? 'Lunch' : 'Power'} break!`)
+      toast.success(`Enjoy your ${type === 'lunch' ? 'Lunch' : 'Power'} break!`, 'Break Started')
       fetchDashboardData()
     } catch (err) {
-      Alert.alert('Break Error', err.response?.data?.detail || 'Could not start break.')
+      toast.error(err.response?.data?.detail || 'Could not start break.', 'Break Error')
     } finally {
       punchLockRef.current = false
       setPunching(false)
@@ -380,7 +378,7 @@ export default function HomeScreen({ onNavigate }) {
     try {
       const coords = appSettings?.geofence_enabled ? await getPunchCoordsIfNeeded() : {}
       if (appSettings?.geofence_enabled && !coords) {
-        Alert.alert('Location Required', 'Please enable GPS permission to end your break.')
+        toast.warning('Please enable GPS permission to end your break.', 'Location Required')
         return
       }
       await api.post('/attendance/break/end', {
@@ -388,10 +386,10 @@ export default function HomeScreen({ onNavigate }) {
         longitude: coords?.longitude ?? null,
         accuracy: coords?.accuracy ?? null,
       })
-      Alert.alert('Break Ended', 'Welcome back! Productive time resumed.')
+      toast.success('Welcome back! Productive time resumed.', 'Break Ended')
       fetchDashboardData()
     } catch (err) {
-      Alert.alert('Break Error', err.response?.data?.detail || 'Could not end break.')
+      toast.error(err.response?.data?.detail || 'Could not end break.', 'Break Error')
     } finally {
       punchLockRef.current = false
       setPunching(false)
@@ -404,10 +402,10 @@ export default function HomeScreen({ onNavigate }) {
     setPunching(true)
     try {
       await api.post('/attendance/ot-in')
-      Alert.alert('OT Started', 'Overtime clock is now running.')
+      toast.success('Overtime clock is now running.', 'OT Started')
       fetchDashboardData()
     } catch (err) {
-      Alert.alert('OT Error', err.response?.data?.detail || 'Could not start OT.')
+      toast.error(err.response?.data?.detail || 'Could not start OT.', 'OT Error')
     } finally {
       punchLockRef.current = false
       setPunching(false)
@@ -420,10 +418,10 @@ export default function HomeScreen({ onNavigate }) {
     setPunching(true)
     try {
       await api.post('/attendance/ot-out')
-      Alert.alert('OT Ended', 'Overtime has been recorded.')
+      toast.success('Overtime has been recorded.', 'OT Ended')
       fetchDashboardData()
     } catch (err) {
-      Alert.alert('OT Error', err.response?.data?.detail || 'Could not end OT.')
+      toast.error(err.response?.data?.detail || 'Could not end OT.', 'OT Error')
     } finally {
       punchLockRef.current = false
       setPunching(false)

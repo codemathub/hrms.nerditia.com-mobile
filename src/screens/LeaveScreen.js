@@ -28,6 +28,7 @@ import ImagePreviewModal, {
 import DatePickerModal, { DatePickerField } from '../components/DatePickerModal'
 import { TimePickerField } from '../components/TimePickerModal'
 import { getLocalDateString } from '../utils/date'
+import { useConfirm, useToast } from '../context/ToastContext'
 
 function calcShortHours(startStr, endStr) {
   if (!startStr || !endStr) return 0
@@ -79,6 +80,8 @@ function formatLeaveTypeDetail(item) {
 
 export default function LeaveScreen({ onBack, initialParams }) {
   const { user, isAdmin, isHR, hasPermission } = useAuth()
+  const toast = useToast()
+  const confirm = useConfirm()
   const canManageLeaves = hasPermission('manage_leaves')
 
   // Master Admin strictly sees Team Requests; HR can toggle; Employees see My Leaves
@@ -283,7 +286,7 @@ export default function LeaveScreen({ onBack, initialParams }) {
       if (useCamera) {
         const { status } = await ImagePicker.requestCameraPermissionsAsync()
         if (status !== 'granted') {
-          Alert.alert('Permission Denied', 'Camera permission is required.')
+          toast.warning('Camera permission is required.', 'Permission Denied')
           return
         }
         result = await ImagePicker.launchCameraAsync({ quality: 0.8 })
@@ -306,21 +309,21 @@ export default function LeaveScreen({ onBack, initialParams }) {
 
   const handleApplyLeave = async () => {
     if (!fromDate.trim() || !toDate.trim()) {
-      Alert.alert('Required Fields', 'Please enter From Date and To Date (YYYY-MM-DD).')
+      toast.warning('Please enter From Date and To Date (YYYY-MM-DD).', 'Required Fields')
       return
     }
     if (!reason.trim()) {
-      Alert.alert('Required Fields', 'Please enter the reason for your leave.')
+      toast.warning('Please enter the reason for your leave.', 'Required Fields')
       return
     }
     if (leaveType === 'short' && shortHrs <= 0) {
-      Alert.alert('Invalid Timing', 'Short leave End Time must be after Start Time (e.g. 14:00 to 16:00).')
+      toast.warning('Short leave End Time must be after Start Time (e.g. 14:00 to 16:00).', 'Invalid Timing')
       return
     }
     if (applyPreview && !applyPreview.can_submit) {
-      Alert.alert(
-        'Cannot Apply on Off Day',
-        applyPreview.error || 'Selected date is a Week Off or Company Holiday.'
+      toast.warning(
+        applyPreview.error || 'Selected date is a Week Off or Company Holiday.',
+        'Cannot Apply on Off Day'
       )
       return
     }
@@ -358,7 +361,7 @@ export default function LeaveScreen({ onBack, initialParams }) {
       }
 
       await api.post('/leaves/request', payload)
-      Alert.alert('Applied', 'Your leave request has been submitted!')
+      toast.success('Your leave request has been submitted!', 'Applied')
       setShowApplyModal(false)
       setFromDate('')
       setToDate('')
@@ -367,7 +370,7 @@ export default function LeaveScreen({ onBack, initialParams }) {
       setApplyPreview(null)
       fetchLeaves()
     } catch (err) {
-      Alert.alert('Failed', err.response?.data?.detail || 'Could not submit leave application.')
+      toast.error(err.response?.data?.detail || 'Could not submit leave application.', 'Failed')
     } finally {
       setSubmitting(false)
     }
@@ -376,7 +379,7 @@ export default function LeaveScreen({ onBack, initialParams }) {
   const handleSendChatMessage = async () => {
     if (!viewingLeave) return
     if (!chatText.trim() && !chatImage) {
-      Alert.alert('Empty Message', 'Please write a message or attach a photo/document.')
+      toast.warning('Please write a message or attach a photo/document.', 'Empty Message')
       return
     }
     setSendingChat(true)
@@ -404,84 +407,70 @@ export default function LeaveScreen({ onBack, initialParams }) {
       if (leaveRes?.data) setViewingLeave(leaveRes.data)
       fetchLeaves()
     } catch (err) {
-      Alert.alert('Error', err.response?.data?.detail || 'Failed to send message.')
+      toast.error(err.response?.data?.detail || 'Failed to send message.')
     } finally {
       setSendingChat(false)
     }
   }
 
   // Approve (Locks against future cancel!)
-  const handleApprove = (item) => {
-    Alert.alert(
-      'Approve Leave Request',
-      `Approve #${item.id} for ${item.employee_name || item.employee_id}?\n\nOnce approved, it cannot be cancelled.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Approve',
-          onPress: async () => {
-            try {
-              await api.post(`/leaves/${item.id}/approve`)
-              Alert.alert('Approved', `Leave #${item.id} approved and synced to attendance!`)
-              setViewingLeave(null)
-              fetchLeaves()
-            } catch (err) {
-              Alert.alert('Error', err.response?.data?.detail || 'Approval failed.')
-            }
-          },
-        },
-      ]
-    )
+  const handleApprove = async (item) => {
+    const ok = await confirm({
+      title: 'Approve Leave Request',
+      message: `Approve #${item.id} for ${item.employee_name || item.employee_id}?\n\nOnce approved, it cannot be cancelled.`,
+      confirmText: 'Approve',
+      cancelText: 'Cancel',
+      tone: 'success',
+    })
+    if (!ok) return
+    try {
+      await api.post(`/leaves/${item.id}/approve`)
+      toast.success(`Leave #${item.id} approved and synced to attendance!`, 'Approved')
+      setViewingLeave(null)
+      fetchLeaves()
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Approval failed.')
+    }
   }
 
   // Final Reject after discussion
-  const handleReject = (item, noteStr = '') => {
-    Alert.alert(
-      'Final Reject Leave',
-      `Reject #${item.id} for ${item.employee_name || item.employee_id}?\n\nAttendance will mark Absent for unpunched days.`,
-      [
-        { text: 'Keep Open', style: 'cancel' },
-        {
-          text: 'Reject',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.post(`/leaves/${item.id}/reject`, { reason: noteStr.trim() || null })
-              Alert.alert('Rejected', `Leave #${item.id} rejected.`)
-              setViewingLeave(null)
-              fetchLeaves()
-            } catch (err) {
-              Alert.alert('Error', err.response?.data?.detail || 'Rejection failed.')
-            }
-          },
-        },
-      ]
-    )
+  const handleReject = async (item, noteStr = '') => {
+    const ok = await confirm({
+      title: 'Final Reject Leave',
+      message: `Reject #${item.id} for ${item.employee_name || item.employee_id}?\n\nAttendance will mark Absent for unpunched days.`,
+      confirmText: 'Reject',
+      cancelText: 'Keep Open',
+      tone: 'danger',
+    })
+    if (!ok) return
+    try {
+      await api.post(`/leaves/${item.id}/reject`, { reason: noteStr.trim() || null })
+      toast.info(`Leave #${item.id} rejected.`, 'Rejected')
+      setViewingLeave(null)
+      fetchLeaves()
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Rejection failed.')
+    }
   }
 
   // Cancel ONLY pending / in_discussion (Strict lock: Approved cannot be cancelled, Cancelled cannot be approved!)
-  const handleCancel = (item) => {
-    Alert.alert(
-      'Cancel Leave Request',
-      `Cancel leave #${item.id}?\n\nOnce cancelled, it cannot be approved.`,
-      [
-        { text: 'Go Back', style: 'cancel' },
-        {
-          text: 'Cancel Leave',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await api.post(`/leaves/${item.id}/cancel`)
-              Alert.alert('Cancelled', `Leave #${item.id} cancelled.`)
-              setViewingLeave(null)
-              fetchLeaves()
-            } catch (err) {
-              Alert.alert('Error', err.response?.data?.detail || 'Cancellation failed.')
-            }
-          },
-        },
-      ]
-    )
+  const handleCancel = async (item) => {
+    const ok = await confirm({
+      title: 'Cancel Leave Request',
+      message: `Cancel leave #${item.id}?\n\nOnce cancelled, it cannot be approved.`,
+      confirmText: 'Cancel Leave',
+      cancelText: 'Go Back',
+      tone: 'danger',
+    })
+    if (!ok) return
+    try {
+      await api.post(`/leaves/${item.id}/cancel`)
+      toast.info(`Leave #${item.id} cancelled.`, 'Cancelled')
+      setViewingLeave(null)
+      fetchLeaves()
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Cancellation failed.')
+    }
   }
 
   const filteredLeaves = leaves.filter((l) => {
@@ -693,33 +682,29 @@ export default function LeaveScreen({ onBack, initialParams }) {
               alignItems: 'center',
               gap: 5,
             }}
-            onPress={() => {
+            onPress={async () => {
               if (markedInToday) {
-                Alert.alert(
-                  'Marked IN Today',
-                  'Since you have already Marked IN today, you cannot use a full-day paid leave. Tap + to apply for Half Day or Short Leave instead.'
+                toast.warning(
+                  'Since you have already Marked IN today, you cannot use a full-day paid leave. Tap + to apply for Half Day or Short Leave instead.',
+                  'Marked IN Today'
                 )
                 return
               }
-              Alert.alert(
-                'Use Paid Leave Today',
-                'Apply 1 Full-Day Paid Leave for today from your balance?',
-                [
-                  { text: 'Cancel', style: 'cancel' },
-                  {
-                    text: 'Apply Today',
-                    onPress: async () => {
-                      try {
-                        await api.post('/leaves/take-paid', { leave_duration: 'full' })
-                        Alert.alert('Applied', 'Paid leave applied for today!')
-                        fetchLeaves()
-                      } catch (err) {
-                        Alert.alert('Cannot Apply', err.response?.data?.detail || 'Failed to apply paid leave.')
-                      }
-                    },
-                  },
-                ]
-              )
+              const ok = await confirm({
+                title: 'Use Paid Leave Today',
+                message: 'Apply 1 Full-Day Paid Leave for today from your balance?',
+                confirmText: 'Apply Today',
+                cancelText: 'Cancel',
+                tone: 'primary',
+              })
+              if (!ok) return
+              try {
+                await api.post('/leaves/take-paid', { leave_duration: 'full' })
+                toast.success('Paid leave applied for today!', 'Applied')
+                fetchLeaves()
+              } catch (err) {
+                toast.error(err.response?.data?.detail || 'Failed to apply paid leave.', 'Cannot Apply')
+              }
             }}
           >
             <Ionicons name="flash" size={14} color={markedInToday ? '#64748B' : '#FFFFFF'} />

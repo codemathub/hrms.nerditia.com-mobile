@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useRef, useState } from 
 import {
   Animated,
   Easing,
+  Modal,
   Platform,
   StatusBar,
   StyleSheet,
@@ -17,6 +18,7 @@ const ToastContext = createContext({
   error: () => {},
   warning: () => {},
   info: () => {},
+  confirm: async () => false,
 })
 
 const TOAST_VARIANTS = {
@@ -56,8 +58,11 @@ const TOAST_VARIANTS = {
 
 export function ToastProvider({ children }) {
   const [toast, setToast] = useState(null)
+  const [dialog, setDialog] = useState(null)
   const anim = useRef(new Animated.Value(0)).current
+  const dialogAnim = useRef(new Animated.Value(0)).current
   const timerRef = useRef(null)
+  const confirmResolveRef = useRef(null)
 
   const hide = useCallback(() => {
     if (timerRef.current) {
@@ -89,12 +94,60 @@ export function ToastProvider({ children }) {
     [anim, hide]
   )
 
+  const closeDialog = useCallback(
+    (result) => {
+      Animated.timing(dialogAnim, {
+        toValue: 0,
+        duration: 150,
+        useNativeDriver: true,
+      }).start(() => {
+        setDialog(null)
+        if (confirmResolveRef.current) {
+          confirmResolveRef.current(result)
+          confirmResolveRef.current = null
+        }
+      })
+    },
+    [dialogAnim]
+  )
+
+  const confirm = useCallback(
+    ({
+      title = 'Confirm Action',
+      message = '',
+      confirmText = 'Confirm',
+      cancelText = 'Cancel',
+      tone = 'primary',
+      onConfirm,
+    }) =>
+      new Promise((resolve) => {
+        confirmResolveRef.current = async (ok) => {
+          if (ok && onConfirm) {
+            try {
+              await onConfirm()
+            } catch {}
+          }
+          resolve(ok)
+        }
+        setDialog({ title, message, confirmText, cancelText, tone })
+        dialogAnim.setValue(0)
+        Animated.spring(dialogAnim, {
+          toValue: 1,
+          tension: 110,
+          friction: 11,
+          useNativeDriver: true,
+        }).start()
+      }),
+    [dialogAnim]
+  )
+
   const api = {
     show,
     success: (message, title) => show({ type: 'success', title, message }),
     error: (message, title) => show({ type: 'error', title, message, duration: 4000 }),
     warning: (message, title) => show({ type: 'warning', title, message, duration: 3800 }),
     info: (message, title) => show({ type: 'info', title, message }),
+    confirm,
   }
 
   const v = TOAST_VARIANTS[toast?.type] || TOAST_VARIANTS.info
@@ -145,12 +198,73 @@ export function ToastProvider({ children }) {
           </TouchableOpacity>
         </Animated.View>
       )}
+      {dialog && (
+        <Modal visible transparent animationType="none" onRequestClose={() => closeDialog(false)}>
+          <View style={styles.dialogBackdrop}>
+            <Animated.View
+              style={[
+                styles.dialogCard,
+                {
+                  opacity: dialogAnim,
+                  transform: [
+                    {
+                      scale: dialogAnim.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0.92, 1],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              {(() => {
+                const toneMap = {
+                  danger: { bg: '#FEF2F2', color: '#DC2626', icon: 'alert-circle' },
+                  warning: { bg: '#FFFBEB', color: '#D97706', icon: 'warning' },
+                  success: { bg: '#ECFDF5', color: '#059669', icon: 'checkmark-circle' },
+                  primary: { bg: '#EEF2FF', color: '#4F46E5', icon: 'help-circle' },
+                }
+                const t = toneMap[dialog.tone] || toneMap.primary
+                return (
+                  <>
+                    <View style={[styles.dialogIconWrap, { backgroundColor: t.bg }]}>
+                      <Ionicons name={t.icon} size={28} color={t.color} />
+                    </View>
+                    <Text style={styles.dialogTitle}>{dialog.title}</Text>
+                    {!!dialog.message && <Text style={styles.dialogMessage}>{dialog.message}</Text>}
+                    <View style={styles.dialogBtnRow}>
+                      <TouchableOpacity
+                        style={styles.dialogCancelBtn}
+                        onPress={() => closeDialog(false)}
+                        activeOpacity={0.8}
+                      >
+                        <Text style={styles.dialogCancelText}>{dialog.cancelText}</Text>
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.dialogConfirmBtn, { backgroundColor: t.color }]}
+                        onPress={() => closeDialog(true)}
+                        activeOpacity={0.85}
+                      >
+                        <Text style={styles.dialogConfirmText}>{dialog.confirmText}</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </>
+                )
+              })()}
+            </Animated.View>
+          </View>
+        </Modal>
+      )}
     </ToastContext.Provider>
   )
 }
 
 export function useToast() {
   return useContext(ToastContext)
+}
+
+export function useConfirm() {
+  return useContext(ToastContext).confirm
 }
 
 const styles = StyleSheet.create({
@@ -202,5 +316,75 @@ const styles = StyleSheet.create({
     color: '#475569',
     marginTop: 1,
     lineHeight: 17,
+  },
+  dialogBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  dialogCard: {
+    width: '100%',
+    maxWidth: 360,
+    backgroundColor: '#FFFFFF',
+    borderRadius: 22,
+    padding: 22,
+    alignItems: 'center',
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.2,
+    shadowRadius: 24,
+    elevation: 14,
+  },
+  dialogIconWrap: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+  dialogTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: '#0F172A',
+    textAlign: 'center',
+  },
+  dialogMessage: {
+    fontSize: 13.5,
+    color: '#475569',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginTop: 8,
+  },
+  dialogBtnRow: {
+    flexDirection: 'row',
+    gap: 10,
+    marginTop: 20,
+    width: '100%',
+  },
+  dialogCancelBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+  },
+  dialogCancelText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  dialogConfirmBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    borderRadius: 12,
+    alignItems: 'center',
+  },
+  dialogConfirmText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#FFFFFF',
   },
 })
