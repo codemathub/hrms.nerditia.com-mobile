@@ -157,6 +157,7 @@ export async function syncCheckoutReminderNotification(expectedReminderIso, serv
   await cancelCheckoutReminderNotifications()
   lastScheduledCheckoutKey = key
   const graceDesc = safeGrace > 0 ? `${safeGrace} minute(s) ago` : 'just now'
+  const triggerSec = Math.max(2, Math.round((targetMs - Date.now()) / 1000))
   try {
     await Notifications.scheduleNotificationAsync({
       content: {
@@ -167,8 +168,9 @@ export async function syncCheckoutReminderNotification(expectedReminderIso, serv
         data: { type: 'checkout_reminder', screen: 'Home' },
       },
       trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.DATE,
-        date: new Date(targetMs),
+        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+        seconds: triggerSec,
+        repeats: false,
         channelId: 'nerditia-alerts',
       },
     })

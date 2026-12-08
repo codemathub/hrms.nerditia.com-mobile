@@ -18,6 +18,7 @@ import { useAuth } from '../context/AuthContext'
 import { useAutoRefresh } from '../context/SyncContext'
 import api from '../api/client'
 import DailyAttendanceSummaryCard from '../components/DailyAttendanceSummaryCard'
+import { HomeSkeleton } from '../components/Skeleton'
 
 export default function HomeScreen({ onNavigate }) {
   const { user, isAdmin, isHR, hasPermission } = useAuth()
@@ -491,12 +492,7 @@ export default function HomeScreen({ onNavigate }) {
   const isInsideFence = dist !== null && dist <= radius
 
   if (loading && !refreshing) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" color="#4F46E5" />
-        <Text style={styles.loadingText}>Loading Nerditia HRMS...</Text>
-      </View>
-    )
+    return <HomeSkeleton />
   }
 
   return (

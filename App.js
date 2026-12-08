@@ -1,8 +1,9 @@
 import React, { useState } from 'react'
 import { StatusBar } from 'expo-status-bar'
-import { StyleSheet, View, ActivityIndicator, Image, Text, TouchableOpacity } from 'react-native'
+import { Animated, Easing, StyleSheet, View, Image, Text, TouchableOpacity } from 'react-native'
 import { AuthProvider, useAuth } from './src/context/AuthContext'
 import { SyncProvider, useAutoRefresh, useSync } from './src/context/SyncContext'
+import { ToastProvider } from './src/context/ToastContext'
 
 import LoginScreen from './src/screens/LoginScreen'
 import HomeScreen from './src/screens/HomeScreen'
@@ -122,14 +123,28 @@ function MainNavigator() {
     return unsubscribe
   }, [user?.user_id, handleNotificationResponse])
 
+  const homeAnim = React.useRef(new Animated.Value(0)).current
+
+  React.useEffect(() => {
+    if (!loading && user) {
+      homeAnim.setValue(0)
+      Animated.timing(homeAnim, {
+        toValue: 1,
+        duration: 420,
+        easing: Easing.bezier(0.22, 1, 0.36, 1),
+        useNativeDriver: true,
+      }).start()
+    }
+  }, [loading, user?.user_id, homeAnim])
+
   if (loading) {
     return (
       <View style={styles.splash}>
+        <StatusBar style="dark" />
         <Image
           source={require('./assets/logo-dark.png')}
-          style={{ width: 200, height: 56, resizeMode: 'contain', marginBottom: 16 }}
+          style={{ width: 200, height: 56, resizeMode: 'contain' }}
         />
-        <ActivityIndicator size="small" color="#4F46E5" />
       </View>
     )
   }
@@ -150,7 +165,22 @@ function MainNavigator() {
   }
 
   return (
-    <View style={styles.appContainer}>
+    <Animated.View
+      style={[
+        styles.appContainer,
+        {
+          opacity: homeAnim,
+          transform: [
+            {
+              translateY: homeAnim.interpolate({
+                inputRange: [0, 1],
+                outputRange: [18, 0],
+              }),
+            },
+          ],
+        },
+      ]}
+    >
       <StatusBar style="dark" />
       <OfflineBanner onRetry={() => { refreshUser(); checkNow && checkNow() }} />
       {currentScreen === 'Home' && <HomeScreen onNavigate={navigateTo} />}
@@ -174,7 +204,7 @@ function MainNavigator() {
       {currentScreen === 'Profile' && <ProfileScreen onBack={navigateBack} />}
       <MissedPunchWarningModal onNavigateMissedPunch={() => navigateTo('MissedPunch')} />
       <BreakAlertModal />
-    </View>
+    </Animated.View>
   )
 }
 
@@ -215,11 +245,13 @@ class AppErrorBoundary extends React.Component {
 export default function App() {
   return (
     <AppErrorBoundary>
-      <AuthProvider>
-        <SyncProvider>
-          <MainNavigator />
-        </SyncProvider>
-      </AuthProvider>
+      <ToastProvider>
+        <AuthProvider>
+          <SyncProvider>
+            <MainNavigator />
+          </SyncProvider>
+        </AuthProvider>
+      </ToastProvider>
     </AppErrorBoundary>
   )
 }

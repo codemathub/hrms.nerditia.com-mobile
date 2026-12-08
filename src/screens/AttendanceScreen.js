@@ -15,6 +15,7 @@ import { useAuth } from '../context/AuthContext'
 import { useAutoRefresh } from '../context/SyncContext'
 import { getLocalDateString, getLocalMonthString } from '../utils/date'
 import { getDayStatusDisplay } from '../utils/attendanceStatus'
+import { ListSkeleton } from '../components/Skeleton'
 
 export default function AttendanceScreen({ onBack }) {
   const { isAdmin, isHR, hasPermission } = useAuth()
@@ -381,9 +382,7 @@ export default function AttendanceScreen({ onBack }) {
       )}
 
       {loading && !refreshing ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color="#4F46E5" />
-        </View>
+        <ListSkeleton count={5} />
       ) : (
         <FlatList
           data={records}

@@ -26,9 +26,12 @@ import ImagePreviewModal, {
 } from '../components/ImagePreviewModal'
 import DatePickerModal, { DatePickerField } from '../components/DatePickerModal'
 import { getLocalDateString } from '../utils/date'
+import { useToast } from '../context/ToastContext'
+import { ListSkeleton } from '../components/Skeleton'
 
 export default function TaskScreen({ onBack, initialParams }) {
   const { isAdmin, hasPermission } = useAuth()
+  const toast = useToast()
   const canSeeAll = hasPermission('manage_tasks', true)
 
   const [activeTab, setActiveTab] = useState(() => {
@@ -187,12 +190,12 @@ export default function TaskScreen({ onBack, initialParams }) {
       await api.put(`/tasks/${editTaskTarget.task_id}`, fd, {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
-      Alert.alert('Saved', `Task #${editTaskTarget.task_id} updated.`)
+      toast.success(`Task #${editTaskTarget.task_id} updated.`, 'Saved')
       setShowEditModal(false)
       setShowViewModal(false)
       fetchTasks(false)
     } catch (err) {
-      Alert.alert('Update Failed', err.response?.data?.detail || 'Could not update task.')
+      toast.error(err.response?.data?.detail || 'Could not update task.', 'Update Failed')
     } finally {
       setSavingEdit(false)
     }
@@ -219,13 +222,13 @@ export default function TaskScreen({ onBack, initialParams }) {
     setActionBusy(true)
     try {
       await api.patch(`/tasks/${task.task_id}/status`, { status: 'in_progress' })
-      Alert.alert('Task Started', `Task #${task.task_id} is now In Progress!`)
+      toast.success(`Task #${task.task_id} is now In Progress!`, 'Task Started')
       fetchTasks(false)
       if (selectedTask?.task_id === task.task_id) {
         setSelectedTask((prev) => ({ ...prev, status: 'in_progress' }))
       }
     } catch (err) {
-      Alert.alert('Error', err.response?.data?.detail || 'Failed to start task.')
+      toast.error(err.response?.data?.detail || 'Failed to start task.')
     } finally {
       setActionBusy(false)
     }
@@ -244,11 +247,11 @@ export default function TaskScreen({ onBack, initialParams }) {
             setActionBusy(true)
             try {
               await api.patch(`/tasks/${task.task_id}/status`, { status: 'completed' })
-              Alert.alert('Success', `Task #${task.task_id} marked Completed!`)
+              toast.success(`Task #${task.task_id} marked Completed!`)
               fetchTasks(false)
               setShowViewModal(false)
             } catch (err) {
-              Alert.alert('Error', err.response?.data?.detail || 'Failed to complete task.')
+              toast.error(err.response?.data?.detail || 'Failed to complete task.')
             } finally {
               setActionBusy(false)
             }
@@ -274,7 +277,7 @@ export default function TaskScreen({ onBack, initialParams }) {
       if (useCamera) {
         const { status } = await ImagePicker.requestCameraPermissionsAsync()
         if (status !== 'granted') {
-          Alert.alert('Permission Denied', 'Camera permission required.')
+          toast.warning('Camera permission required.', 'Permission Denied')
           return
         }
         result = await ImagePicker.launchCameraAsync({ quality: 0.8 })
@@ -322,15 +325,12 @@ export default function TaskScreen({ onBack, initialParams }) {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
 
-      Alert.alert(
-        'Task Submitted',
-        `Task #${submitTaskTarget.task_id} submitted for review with proof!`
-      )
+      toast.success(`Task #${submitTaskTarget.task_id} submitted for review with proof!`, 'Task Submitted')
       setShowSubmitModal(false)
       setShowViewModal(false)
       fetchTasks(false)
     } catch (err) {
-      Alert.alert('Submission Error', err.response?.data?.detail || 'Failed to submit task.')
+      toast.error(err.response?.data?.detail || 'Failed to submit task.', 'Submission Error')
     } finally {
       setSubmitting(false)
     }
@@ -348,7 +348,7 @@ export default function TaskScreen({ onBack, initialParams }) {
   const handleSendRevision = async () => {
     if (!revisionTaskTarget) return
     if (!revisionNote.trim()) {
-      Alert.alert('Required', 'Please enter revision instructions.')
+      toast.warning('Please enter revision instructions.', 'Required')
       return
     }
     setSendingRevision(true)
@@ -367,12 +367,12 @@ export default function TaskScreen({ onBack, initialParams }) {
         headers: { 'Content-Type': 'multipart/form-data' },
       })
 
-      Alert.alert('Revision Sent', `Task #${revisionTaskTarget.task_id} sent back for revision!`)
+      toast.success(`Task #${revisionTaskTarget.task_id} sent back for revision!`, 'Revision Sent')
       setShowRevisionModal(false)
       setShowViewModal(false)
       fetchTasks(false)
     } catch (err) {
-      Alert.alert('Error', err.response?.data?.detail || 'Failed to send revision.')
+      toast.error(err.response?.data?.detail || 'Failed to send revision.')
     } finally {
       setSendingRevision(false)
     }
@@ -616,10 +616,7 @@ export default function TaskScreen({ onBack, initialParams }) {
       </View>
 
       {loading && !refreshing ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color="#4F46E5" />
-          <Text style={styles.loadingText}>Loading tasks...</Text>
-        </View>
+        <ListSkeleton count={5} />
       ) : (
         <FlatList
           data={filteredTasks}
@@ -666,6 +663,54 @@ export default function TaskScreen({ onBack, initialParams }) {
                 </View>
 
                 <ScrollView style={styles.modalBodyScroll} keyboardShouldPersistTaps="handled">
+                  {/* Enterprise Workflow Progress Stepper */}
+                  <View style={styles.stepperRow}>
+                    {[
+                      { key: 'assigned', label: 'Assigned' },
+                      { key: 'in_progress', label: 'Working' },
+                      { key: 'submitted', label: 'Review' },
+                      {
+                        key: selectedTask.status === 'revision' ? 'revision' : 'completed',
+                        label: selectedTask.status === 'revision' ? 'Revision' : 'Done',
+                      },
+                    ].map((step, i, arr) => {
+                      const order = { assigned: 0, in_progress: 1, submitted: 2, revision: 3, completed: 3 }
+                      const currIdx = order[selectedTask.status] ?? 0
+                      const active = i <= currIdx
+                      const isRevStep = step.key === 'revision' && selectedTask.status === 'revision'
+                      const dotColor = isRevStep ? '#DC2626' : active ? '#4F46E5' : '#CBD5E1'
+                      return (
+                        <React.Fragment key={step.key}>
+                          <View style={styles.stepItem}>
+                            <View style={[styles.stepDot, { backgroundColor: dotColor }]}>
+                              <Ionicons
+                                name={isRevStep ? 'repeat' : active ? 'checkmark' : 'ellipse'}
+                                size={10}
+                                color="#FFFFFF"
+                              />
+                            </View>
+                            <Text
+                              style={[
+                                styles.stepLabel,
+                                active && { color: isRevStep ? '#DC2626' : '#312E81', fontWeight: '700' },
+                              ]}
+                            >
+                              {step.label}
+                            </Text>
+                          </View>
+                          {i < arr.length - 1 && (
+                            <View
+                              style={[
+                                styles.stepLine,
+                                { backgroundColor: i < currIdx ? '#4F46E5' : '#E2E8F0' },
+                              ]}
+                            />
+                          )}
+                        </React.Fragment>
+                      )
+                    })}
+                  </View>
+
                   {/* Status & Dates Strip */}
                   <View style={styles.modalMetaStrip}>
                     <View style={styles.modalMetaBlock}>
@@ -955,14 +1000,67 @@ export default function TaskScreen({ onBack, initialParams }) {
               </TouchableOpacity>
             </View>
 
-            <Text style={styles.inputLabel}>Revision Instructions *</Text>
-            <TextInput
-              style={[styles.textInput, { height: 90 }]}
-              placeholder="Explain required changes or corrections..."
-              value={revisionNote}
-              onChangeText={setRevisionNote}
-              multiline
-            />
+            <ScrollView style={{ maxHeight: 380 }} keyboardShouldPersistTaps="handled">
+              <Text style={styles.inputLabel}>Revision Instructions *</Text>
+              <TextInput
+                style={[styles.textInput, { height: 90 }]}
+                placeholder="Explain required changes or corrections..."
+                value={revisionNote}
+                onChangeText={setRevisionNote}
+                multiline
+              />
+
+              <Text style={styles.inputLabel}>Attach Reference Image / Markup (Optional)</Text>
+              <View style={styles.imagePickerRow}>
+                <TouchableOpacity
+                  style={styles.pickImgBtn}
+                  onPress={async () => {
+                    const res = await ImagePicker.launchImageLibraryAsync({ quality: 0.8 })
+                    if (!res.canceled && res.assets?.[0]) {
+                      const asset = res.assets[0]
+                      const filename = asset.uri.split('/').pop() || 'revision.jpg'
+                      const match = /\.(\w+)$/.exec(filename)
+                      setRevisionImage({ uri: asset.uri, name: filename, type: match ? `image/${match[1]}` : 'image/jpeg' })
+                    }
+                  }}
+                >
+                  <Ionicons name="images-outline" size={18} color="#4F46E5" />
+                  <Text style={styles.pickImgBtnText}>Gallery</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={styles.pickImgBtn}
+                  onPress={async () => {
+                    const { status } = await ImagePicker.requestCameraPermissionsAsync()
+                    if (status !== 'granted') {
+                      toast.warning('Camera permission required.', 'Permission Denied')
+                      return
+                    }
+                    const res = await ImagePicker.launchCameraAsync({ quality: 0.8 })
+                    if (!res.canceled && res.assets?.[0]) {
+                      const asset = res.assets[0]
+                      const filename = asset.uri.split('/').pop() || 'revision.jpg'
+                      const match = /\.(\w+)$/.exec(filename)
+                      setRevisionImage({ uri: asset.uri, name: filename, type: match ? `image/${match[1]}` : 'image/jpeg' })
+                    }
+                  }}
+                >
+                  <Ionicons name="camera-outline" size={18} color="#4F46E5" />
+                  <Text style={styles.pickImgBtnText}>Camera</Text>
+                </TouchableOpacity>
+              </View>
+
+              {revisionImage && (
+                <View style={styles.previewImageWrap}>
+                  <Image source={{ uri: revisionImage.uri }} style={styles.previewImage} />
+                  <TouchableOpacity
+                    style={styles.removeImgBtn}
+                    onPress={() => setRevisionImage(null)}
+                  >
+                    <Ionicons name="trash" size={16} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              )}
+            </ScrollView>
 
             <View style={styles.modalActionButtons}>
               <TouchableOpacity
@@ -1733,5 +1831,39 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: '#FFFFFF',
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  stepItem: {
+    alignItems: 'center',
+    gap: 4,
+  },
+  stepDot: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  stepLabel: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  stepLine: {
+    flex: 1,
+    height: 2,
+    marginHorizontal: 4,
+    marginBottom: 14,
   },
 })

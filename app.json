@@ -7,6 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "backgroundColor": "#F5F7FA",
+    "splash": {
+      "image": "./assets/logo-dark.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F5F7FA"
+    },
     "ios": {
       "bundleIdentifier": "com.nerditia.hrms",
       "supportsTablet": true,

@@ -87,7 +87,8 @@ export default function BreakAlertModal() {
       try {
         // Schedule 2-minute (120s) pre-end warning only if > 2m2s remain
         const warnAtMs = endAtMs - 120 * 1000
-        if (warnAtMs > nowMs + 2000) {
+        const warnSec = Math.round((warnAtMs - nowMs) / 1000)
+        if (warnSec > 2) {
           const id1 = await Notifications.scheduleNotificationAsync({
             content: {
               title: `⏰ ${label} Ending in 2 Min`,
@@ -98,15 +99,17 @@ export default function BreakAlertModal() {
               data: { type: 'break_warning', screen: 'Home', breakKey: key },
             },
             trigger: {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
-              date: new Date(warnAtMs),
+              type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+              seconds: warnSec,
+              repeats: false,
               channelId: 'nerditia-alerts',
             },
           })
           if (id1) created.push(id1)
         }
         // Schedule exact break-end buzzer + actionable overlay notification
-        if (endAtMs > nowMs + 2000) {
+        const endSec = Math.round((endAtMs - nowMs) / 1000)
+        if (endSec > 2) {
           const id2 = await Notifications.scheduleNotificationAsync({
             content: {
               title: `🔔 ${label} Ended — End Break Now`,
@@ -118,8 +121,9 @@ export default function BreakAlertModal() {
               data: { type: 'break_ended', screen: 'Home', breakKey: key },
             },
             trigger: {
-              type: Notifications.SchedulableTriggerInputTypes.DATE,
-              date: new Date(endAtMs),
+              type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+              seconds: endSec,
+              repeats: false,
               channelId: BREAK_BUZZER_CHANNEL_ID,
             },
           })

@@ -20,6 +20,7 @@ import api, { getBaseUrl } from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useAutoRefresh } from '../context/SyncContext'
 import { KeyboardModalOverlay } from '../components/KeyboardModalOverlay'
+import { ListSkeleton } from '../components/Skeleton'
 import ImagePreviewModal, {
   isImageFile,
   openAttachment,
@@ -594,9 +595,7 @@ export default function ExpenseScreen({ onBack, initialParams }) {
       </View>
 
       {loading && !refreshing ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="large" color="#4F46E5" />
-        </View>
+        <ListSkeleton count={5} />
       ) : activeTab === 'owner' && isAdmin ? (
         <FlatList
           data={ownerExpenses.filter((o) => {
