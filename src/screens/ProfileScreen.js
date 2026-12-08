@@ -129,7 +129,7 @@ export default function ProfileScreen({ onBack }) {
     const ok = await confirm({
       title: 'Sign Out',
       message: 'Are you sure you want to log out of Nerditia HRMS?',
-      confirmText: 'Log Out',
+      confirmText: 'Yes',
       cancelText: 'Cancel',
       tone: 'danger',
     })
