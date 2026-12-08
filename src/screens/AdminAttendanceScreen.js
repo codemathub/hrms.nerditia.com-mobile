@@ -12,9 +12,11 @@ import {
   ScrollView,
   Alert,
   Switch,
+  Image,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import api from '../api/client'
+import api, { getBaseUrl } from '../api/client'
+import { resolveUploadUrl } from '../components/ImagePreviewModal'
 import { useAuth } from '../context/AuthContext'
 import { useAutoRefresh } from '../context/SyncContext'
 import { getDayStatusDisplay } from '../utils/attendanceStatus'
@@ -327,11 +329,18 @@ export default function AdminAttendanceScreen({ onBack }) {
         activeOpacity={0.8}
       >
         <View style={styles.empSelectorLeft}>
-          <View style={styles.empAvatar}>
-            <Text style={styles.empAvatarText}>
-              {(selectedEmployeeObj?.user_name || 'U').substring(0, 2).toUpperCase()}
-            </Text>
-          </View>
+          {selectedEmployeeObj?.profile_image ? (
+            <Image
+              source={{ uri: resolveUploadUrl(selectedEmployeeObj.profile_image, getBaseUrl()) }}
+              style={[styles.empAvatar, { borderWidth: 1, borderColor: '#C7D2FE' }]}
+            />
+          ) : (
+            <View style={styles.empAvatar}>
+              <Text style={styles.empAvatarText}>
+                {(selectedEmployeeObj?.user_name || 'U').substring(0, 2).toUpperCase()}
+              </Text>
+            </View>
+          )}
           <View style={{ marginLeft: 10 }}>
             <Text style={styles.empSelectorName}>
               {selectedEmployeeObj?.user_name || 'Select Employee'}
@@ -452,11 +461,18 @@ export default function AdminAttendanceScreen({ onBack }) {
                         setShowEmpPicker(false)
                       }}
                     >
-                      <View style={styles.empAvatar}>
-                        <Text style={styles.empAvatarText}>
-                          {(emp.user_name || 'U').substring(0, 2).toUpperCase()}
-                        </Text>
-                      </View>
+                      {emp.profile_image ? (
+                        <Image
+                          source={{ uri: resolveUploadUrl(emp.profile_image, getBaseUrl()) }}
+                          style={[styles.empAvatar, { borderWidth: 1, borderColor: '#C7D2FE' }]}
+                        />
+                      ) : (
+                        <View style={styles.empAvatar}>
+                          <Text style={styles.empAvatarText}>
+                            {(emp.user_name || 'U').substring(0, 2).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
                       <View style={{ flex: 1, marginLeft: 10 }}>
                         <Text style={styles.empPickerName}>{emp.user_name}</Text>
                         <Text style={styles.empPickerSub}>

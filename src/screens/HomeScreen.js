@@ -16,7 +16,8 @@ import { Ionicons, MaterialCommunityIcons, FontAwesome5 } from '@expo/vector-ico
 import * as Location from 'expo-location'
 import { useAuth } from '../context/AuthContext'
 import { useAutoRefresh } from '../context/SyncContext'
-import api from '../api/client'
+import api, { getBaseUrl } from '../api/client'
+import { resolveUploadUrl } from '../components/ImagePreviewModal'
 import DailyAttendanceSummaryCard from '../components/DailyAttendanceSummaryCard'
 import { HomeSkeleton } from '../components/Skeleton'
 import { useConfirm, useToast } from '../context/ToastContext'
@@ -498,11 +499,18 @@ export default function HomeScreen({ onNavigate }) {
       {/* 1. Header Navigation Bar — Clean, Auto-Refreshing, No Clutter */}
       <View style={styles.topBar}>
         <TouchableOpacity style={styles.avatarWrap} onPress={() => onNavigate('Profile')} activeOpacity={0.8}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(user?.user_name || user?.login_user_name || 'U').substring(0, 2).toUpperCase()}
-            </Text>
-          </View>
+          {user?.profile_image ? (
+            <Image
+              source={{ uri: resolveUploadUrl(user.profile_image, getBaseUrl()) }}
+              style={[styles.avatar, { borderWidth: 1.5, borderColor: '#C7D2FE' }]}
+            />
+          ) : (
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {(user?.user_name || user?.login_user_name || 'U').substring(0, 2).toUpperCase()}
+              </Text>
+            </View>
+          )}
         </TouchableOpacity>
 
         {/* Real Nerditia Logo & Wordmark — 100% Clear & Centered */}
