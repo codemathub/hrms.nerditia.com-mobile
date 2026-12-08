@@ -12,9 +12,11 @@ import {
   Alert,
   Modal,
   ScrollView,
+  Image,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
-import api from '../api/client'
+import api, { getBaseUrl } from '../api/client'
+import { resolveUploadUrl } from '../components/ImagePreviewModal'
 import { useAuth } from '../context/AuthContext'
 import { useAutoRefresh } from '../context/SyncContext'
 import DatePickerModal, { DatePickerField } from '../components/DatePickerModal'
@@ -461,11 +463,18 @@ export default function UserManageScreen({ onBack }) {
     return (
       <View style={[styles.card, isInactive && styles.cardInactive]}>
         <View style={styles.cardHeader}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>
-              {(item.user_name || 'U').substring(0, 2).toUpperCase()}
-            </Text>
-          </View>
+          {item.profile_image ? (
+            <Image
+              source={{ uri: resolveUploadUrl(item.profile_image, getBaseUrl()) }}
+              style={[styles.avatar, { borderWidth: 1, borderColor: '#E2E8F0' }]}
+            />
+          ) : (
+            <View style={styles.avatar}>
+              <Text style={styles.avatarText}>
+                {(item.user_name || 'U').substring(0, 2).toUpperCase()}
+              </Text>
+            </View>
+          )}
           <View style={styles.headerInfo}>
             <View style={styles.nameRow}>
               <Text style={styles.name} numberOfLines={1}>

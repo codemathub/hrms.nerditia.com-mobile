@@ -9,10 +9,13 @@ import {
   Alert,
   ActivityIndicator,
   Modal,
+  Image,
 } from 'react-native'
 import { Ionicons } from '@expo/vector-icons'
+import * as ImagePicker from 'expo-image-picker'
 import { useAuth } from '../context/AuthContext'
-import api from '../api/client'
+import api, { getBaseUrl } from '../api/client'
+import { resolveUploadUrl } from '../components/ImagePreviewModal'
 import { KeyboardModalOverlay } from '../components/KeyboardModalOverlay'
 import { useConfirm, useToast } from '../context/ToastContext'
 
@@ -27,11 +30,46 @@ export default function ProfileScreen({ onBack }) {
   const [editEmail, setEditEmail] = useState(user?.user_email || '')
   const [editPhone, setEditPhone] = useState(user?.phone_no || '')
   const [savingProfile, setSavingProfile] = useState(false)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
 
   // Password reset state
   const [currPass, setCurrPass] = useState('')
   const [newPass, setNewPass] = useState('')
   const [changingPass, setChangingPass] = useState(false)
+
+  const handlePickAndUploadPhoto = async (useCamera = false) => {
+    try {
+      let result
+      if (useCamera) {
+        const { status } = await ImagePicker.requestCameraPermissionsAsync()
+        if (status !== 'granted') {
+          toast.warning('Camera permission required.', 'Permission Denied')
+          return
+        }
+        result = await ImagePicker.launchCameraAsync({ quality: 0.8, allowsEditing: true, aspect: [1, 1] })
+      } else {
+        result = await ImagePicker.launchImageLibraryAsync({ quality: 0.8, allowsEditing: true, aspect: [1, 1] })
+      }
+      if (result.canceled || !result.assets?.[0]) return
+      const asset = result.assets[0]
+      const filename = asset.uri.split('/').pop() || 'profile.jpg'
+      const match = /\.(\w+)$/.exec(filename)
+      const type = match ? `image/${match[1]}` : 'image/jpeg'
+
+      setUploadingPhoto(true)
+      const fd = new FormData()
+      fd.append('file', { uri: asset.uri, name: filename, type })
+      await api.post('/auth/profile/upload-image', fd, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      })
+      await refreshUser()
+      toast.success('Profile photo updated!')
+    } catch (err) {
+      toast.error(err.response?.data?.detail || 'Could not upload profile photo.')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
 
   const handleOpenEditModal = () => {
     setEditName(user?.user_name || '')
@@ -121,11 +159,32 @@ export default function ProfileScreen({ onBack }) {
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         {/* Profile Card */}
         <View style={styles.profileCard}>
-          <View style={styles.avatarLarge}>
-            <Text style={styles.avatarLargeText}>
-              {(user?.user_name || 'U').substring(0, 2).toUpperCase()}
-            </Text>
-          </View>
+          <TouchableOpacity
+            style={styles.avatarWrap}
+            onPress={() => handlePickAndUploadPhoto(false)}
+            disabled={uploadingPhoto}
+            activeOpacity={0.85}
+          >
+            {user?.profile_image ? (
+              <Image
+                source={{ uri: resolveUploadUrl(user.profile_image, getBaseUrl()) }}
+                style={styles.avatarLargeImg}
+              />
+            ) : (
+              <View style={styles.avatarLarge}>
+                <Text style={styles.avatarLargeText}>
+                  {(user?.user_name || 'U').substring(0, 2).toUpperCase()}
+                </Text>
+              </View>
+            )}
+            <View style={styles.avatarCamBadge}>
+              {uploadingPhoto ? (
+                <ActivityIndicator size={11} color="#FFFFFF" />
+              ) : (
+                <Ionicons name="camera" size={13} color="#FFFFFF" />
+              )}
+            </View>
+          </TouchableOpacity>
           <Text style={styles.profileName}>{user?.user_name}</Text>
           <Text style={styles.profileRole}>{user?.designation || 'Specialist'}</Text>
           <View style={styles.roleBadge}>
@@ -223,6 +282,26 @@ export default function ProfileScreen({ onBack }) {
             </View>
 
             <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+              <Text style={styles.inputLabel}>Profile Photo</Text>
+              <View style={{ flexDirection: 'row', gap: 10, marginBottom: 4 }}>
+                <TouchableOpacity
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#EEF2FF', paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: '#C7D2FE' }}
+                  onPress={() => handlePickAndUploadPhoto(false)}
+                  disabled={uploadingPhoto}
+                >
+                  <Ionicons name="images-outline" size={16} color="#4F46E5" />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#4F46E5' }}>Gallery</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, backgroundColor: '#EEF2FF', paddingVertical: 10, borderRadius: 10, borderWidth: 1, borderColor: '#C7D2FE' }}
+                  onPress={() => handlePickAndUploadPhoto(true)}
+                  disabled={uploadingPhoto}
+                >
+                  <Ionicons name="camera-outline" size={16} color="#4F46E5" />
+                  <Text style={{ fontSize: 13, fontWeight: '700', color: '#4F46E5' }}>Camera</Text>
+                </TouchableOpacity>
+              </View>
+
               <Text style={styles.inputLabel}>Full Name *</Text>
               <TextInput
                 style={styles.input}
@@ -329,6 +408,10 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
+  avatarWrap: {
+    position: 'relative',
+    marginBottom: 12,
+  },
   avatarLarge: {
     width: 72,
     height: 72,
@@ -338,7 +421,27 @@ const styles = StyleSheet.create({
     borderColor: '#4F46E5',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
+  },
+  avatarLargeImg: {
+    width: 72,
+    height: 72,
+    borderRadius: 36,
+    borderWidth: 2,
+    borderColor: '#C7D2FE',
+    backgroundColor: '#EEF2FF',
+  },
+  avatarCamBadge: {
+    position: 'absolute',
+    right: -2,
+    bottom: -2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: '#4F46E5',
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF',
   },
   avatarLargeText: {
     color: '#4F46E5',
