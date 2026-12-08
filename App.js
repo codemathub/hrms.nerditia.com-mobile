@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
 import { StatusBar } from 'expo-status-bar'
-import { Animated, Easing, StyleSheet, View, Image, Text, TouchableOpacity } from 'react-native'
+import { Animated, BackHandler, Easing, StyleSheet, View, Image, Text, TouchableOpacity } from 'react-native'
 import { AuthProvider, useAuth } from './src/context/AuthContext'
 import { SyncProvider, useAutoRefresh, useSync } from './src/context/SyncContext'
-import { ToastProvider } from './src/context/ToastContext'
+import { ToastProvider, useToast } from './src/context/ToastContext'
 
 import LoginScreen from './src/screens/LoginScreen'
 import HomeScreen from './src/screens/HomeScreen'
@@ -39,21 +39,60 @@ import { getMobileNotificationTarget } from './src/utils/notificationNav'
 function MainNavigator() {
   const { user, isAdmin, isHR, loading, refreshUser } = useAuth()
   const { checkNow } = useSync ? useSync() : { checkNow: () => { } }
+  const toast = useToast()
   const [currentScreen, setCurrentScreen] = useState('Home')
   const [navParams, setNavParams] = useState(null)
+  const historyRef = React.useRef([])
+  const lastBackPressRef = React.useRef(0)
 
   useAutoRefresh(['settings', 'users'], refreshUser, Boolean(user?.user_id))
 
   // Reset to 'Home' screen only when logged-in user identity changes
   React.useEffect(() => {
+    historyRef.current = []
     setCurrentScreen('Home')
     setNavParams(null)
   }, [user?.user_id])
 
-  const navigateTo = React.useCallback((screen, params = null) => {
-    setNavParams(params)
-    setCurrentScreen(screen)
+  const navigateTo = React.useCallback(
+    (screen, params = null) => {
+      if (screen !== currentScreen) {
+        historyRef.current.push({ screen: currentScreen, params: navParams })
+      }
+      setNavParams(params)
+      setCurrentScreen(screen)
+    },
+    [currentScreen, navParams]
+  )
+
+  const navigateBack = React.useCallback(() => {
+    const prev = historyRef.current.pop()
+    if (prev) {
+      setNavParams(prev.params ?? null)
+      setCurrentScreen(prev.screen)
+    } else {
+      setNavParams(null)
+      setCurrentScreen('Home')
+    }
   }, [])
+
+  React.useEffect(() => {
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!user?.user_id) return false
+      if (currentScreen !== 'Home') {
+        navigateBack()
+        return true
+      }
+      const now = Date.now()
+      if (now - lastBackPressRef.current < 2000) {
+        return false
+      }
+      lastBackPressRef.current = now
+      toast.info('Press back again to exit', 'Nerditia HRMS')
+      return true
+    })
+    return () => sub.remove()
+  }, [user?.user_id, currentScreen, navigateBack, toast])
 
   const handleNotificationResponse = React.useCallback(
     async (response) => {
@@ -157,11 +196,6 @@ function MainNavigator() {
         <LoginScreen />
       </View>
     )
-  }
-
-  const navigateBack = () => {
-    setNavParams(null)
-    setCurrentScreen('Home')
   }
 
   return (
