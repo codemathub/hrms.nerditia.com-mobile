@@ -16,6 +16,7 @@ import api from '../api/client'
 import { KeyboardModalOverlay } from '../components/KeyboardModalOverlay'
 import { useAutoRefresh } from '../context/SyncContext'
 import { getDayStatusDisplay } from '../utils/attendanceStatus'
+import { formatHoursText } from '../utils/date'
 
 export default function SalaryReportScreen({ onBack }) {
   const [currentDate, setCurrentDate] = useState(new Date())
@@ -168,16 +169,16 @@ export default function SalaryReportScreen({ onBack }) {
           <View style={styles.hoursGroup}>
             <View style={styles.hourItem}>
               <Text style={styles.hourLabel}>Worked</Text>
-              <Text style={styles.hourVal}>{item.total_worked || 0}h</Text>
+              <Text style={styles.hourVal}>{formatHoursText(item.total_worked)}</Text>
             </View>
             <View style={styles.hourItem}>
               <Text style={styles.hourLabel}>OT</Text>
-              <Text style={[styles.hourVal, { color: '#059669' }]}>+{item.total_ot || 0}h</Text>
+              <Text style={[styles.hourVal, { color: '#059669' }]}>+{formatHoursText(item.total_ot)}</Text>
             </View>
             <View style={styles.hourItem}>
               <Text style={styles.hourLabel}>Payable</Text>
               <Text style={[styles.hourVal, { color: '#4F46E5', fontWeight: '800' }]}>
-                {item.total_payable_hours || 0}h
+                {formatHoursText(item.total_payable_hours)}
               </Text>
             </View>
           </View>
@@ -341,7 +342,7 @@ export default function SalaryReportScreen({ onBack }) {
               </View>
               <View style={styles.modalSummaryItem}>
                 <Text style={styles.modalSummaryLabel}>Payable Hrs</Text>
-                <Text style={styles.modalSummaryValue}>{selectedEmp?.total_payable_hours}h</Text>
+                <Text style={styles.modalSummaryValue}>{formatHoursText(selectedEmp?.total_payable_hours)}</Text>
               </View>
               <View style={styles.modalSummaryItem}>
                 <Text style={styles.modalSummaryLabel}>Rate / Hr</Text>
@@ -390,7 +391,7 @@ export default function SalaryReportScreen({ onBack }) {
                         )}
                         {day.penalty_hours > 0 && (
                           <View style={[styles.dayStatusPill, { backgroundColor: '#FEE2E2', borderColor: '#FECACA', marginTop: 4 }]}>
-                            <Text style={[styles.dayStatusPillText, { color: '#DC2626' }]}>-{day.penalty_hours}h</Text>
+                            <Text style={[styles.dayStatusPillText, { color: '#DC2626' }]}>-{formatHoursText(day.penalty_hours)}</Text>
                           </View>
                         )}
                       </View>
@@ -441,13 +442,13 @@ export default function SalaryReportScreen({ onBack }) {
                         </Text>
                       </Text>
                       <Text style={styles.dayHourMetric}>
-                        Worked: <Text style={styles.dayHourVal}>{day.worked || 0}h</Text>
+                        Worked: <Text style={styles.dayHourVal}>{formatHoursText(day.worked)}</Text>
                       </Text>
                       <Text style={styles.dayHourMetric}>
-                        OT: <Text style={[styles.dayHourVal, { color: '#059669' }]}>+{day.ot_hours || 0}h</Text>
+                        OT: <Text style={[styles.dayHourVal, { color: '#059669' }]}>+{formatHoursText(day.ot_hours)}</Text>
                       </Text>
                       <Text style={styles.dayHourMetric}>
-                        Payable: <Text style={[styles.dayHourVal, { color: '#4F46E5' }]}>{day.payable_hours || 0}h</Text>
+                        Payable: <Text style={[styles.dayHourVal, { color: '#4F46E5' }]}>{formatHoursText(day.payable_hours)}</Text>
                       </Text>
                     </View>
                   </View>

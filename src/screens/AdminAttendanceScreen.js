@@ -18,6 +18,7 @@ import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useAutoRefresh } from '../context/SyncContext'
 import { getDayStatusDisplay } from '../utils/attendanceStatus'
+import { formatHoursText } from '../utils/date'
 import { KeyboardModalOverlay } from '../components/KeyboardModalOverlay'
 import DailyAttendanceSummaryCard from '../components/DailyAttendanceSummaryCard'
 import { TimePickerField } from '../components/TimePickerModal'
@@ -221,7 +222,7 @@ export default function AdminAttendanceScreen({ onBack }) {
             ) : null}
 
             {a?.total_ot_hours > 0 && (
-              <Text style={styles.otBadgeText}>OT: +{a.total_ot_hours}h</Text>
+              <Text style={styles.otBadgeText}>OT: +{formatHoursText(a.total_ot_hours)}</Text>
             )}
           </View>
 
@@ -233,7 +234,7 @@ export default function AdminAttendanceScreen({ onBack }) {
               </Text>
               <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 }}>
                 <Text style={styles.hoursSub}>
-                  Worked: {a.worked_hours || 0}h • Productive: {a.productive_hours || 0}h
+                  Worked: {formatHoursText(a.worked_hours)} • Productive: {formatHoursText(a.productive_hours)}
                 </Text>
                 {(item.break_deduction_hours || a.break_deduction_hours || 0) > 0 && (
                   <TouchableOpacity
@@ -242,7 +243,7 @@ export default function AdminAttendanceScreen({ onBack }) {
                         'Productive Hours Deducted',
                         item.break_deduction_reason ||
                           a.break_deduction_reason ||
-                          `Break overage: -${item.break_deduction_hours || a.break_deduction_hours}h deducted from productive hours.`
+                          `Break overage: -${formatHoursText(item.break_deduction_hours || a.break_deduction_hours)} deducted from productive hours.`
                       )
                     }
                     style={{
@@ -258,7 +259,7 @@ export default function AdminAttendanceScreen({ onBack }) {
                     }}
                   >
                     <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#DC2626' }}>
-                      -{item.break_deduction_hours || a.break_deduction_hours}h
+                      -{formatHoursText(item.break_deduction_hours || a.break_deduction_hours)}
                     </Text>
                     <Ionicons name="information-circle-outline" size={12} color="#DC2626" />
                   </TouchableOpacity>

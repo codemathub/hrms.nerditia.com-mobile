@@ -13,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons'
 import api from '../api/client'
 import { useAuth } from '../context/AuthContext'
 import { useAutoRefresh } from '../context/SyncContext'
-import { getLocalDateString, getLocalMonthString } from '../utils/date'
+import { getLocalDateString, getLocalMonthString, formatHoursText } from '../utils/date'
 import { getDayStatusDisplay } from '../utils/attendanceStatus'
 import { ListSkeleton } from '../components/Skeleton'
 
@@ -172,7 +172,7 @@ export default function AttendanceScreen({ onBack }) {
                 {item.penalty_hours > 0 && (
                   <View style={{ backgroundColor: '#FEE2E2', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 6, borderWidth: 1, borderColor: '#FECACA' }}>
                     <Text style={{ fontSize: 10, fontWeight: '800', color: '#DC2626' }}>
-                      -{item.penalty_hours}h
+                      -{formatHoursText(item.penalty_hours)}
                     </Text>
                   </View>
                 )}
@@ -196,8 +196,8 @@ export default function AttendanceScreen({ onBack }) {
             <Text style={styles.timeLabel}>{isTeam ? 'WORKED' : 'PAYABLE'}</Text>
             <Text style={styles.timeValHighlight}>
               {isTeam
-                ? workedVal !== undefined ? `${workedVal}h` : '--'
-                : `${item.payable_hours ?? workedVal ?? 0}h`}
+                ? workedVal !== undefined ? formatHoursText(workedVal) : '--'
+                : formatHoursText(item.payable_hours ?? workedVal ?? 0)}
             </Text>
           </View>
         </View>
@@ -205,11 +205,11 @@ export default function AttendanceScreen({ onBack }) {
         {!isTeam && (item.breaks_seconds > 0 || item.breaks_minutes > 0 || item.ot_hours > 0 || (item.break_deduction_hours || 0) > 0) && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 8 }}>
             <Text style={{ fontSize: 11, color: '#64748B', fontWeight: '600' }}>
-              Worked: {item.worked ?? 0}h • Break: {fmtBreak(item.breaks_seconds, item.breaks_minutes)}
+              Worked: {formatHoursText(item.worked)} • Break: {fmtBreak(item.breaks_seconds, item.breaks_minutes)}
             </Text>
             {item.ot_hours > 0 && (
               <Text style={{ fontSize: 11, color: '#4F46E5', fontWeight: '700' }}>
-                +{item.ot_hours}h OT
+                +{formatHoursText(item.ot_hours)} OT
               </Text>
             )}
             {(item.break_deduction_hours || 0) > 0 && (
@@ -218,7 +218,7 @@ export default function AttendanceScreen({ onBack }) {
                   Alert.alert(
                     'Productive Hours Deducted',
                     item.break_deduction_reason ||
-                      `Break overage: -${item.break_deduction_hours}h deducted from productive hours.`
+                      `Break overage: -${formatHoursText(item.break_deduction_hours)} deducted from productive hours.`
                   )
                 }
                 style={{
@@ -234,7 +234,7 @@ export default function AttendanceScreen({ onBack }) {
                 }}
               >
                 <Text style={{ fontSize: 10.5, fontWeight: '800', color: '#DC2626' }}>
-                  -{item.break_deduction_hours}h
+                  -{formatHoursText(item.break_deduction_hours)}
                 </Text>
                 <Ionicons name="information-circle-outline" size={13} color="#DC2626" />
               </TouchableOpacity>
@@ -341,11 +341,11 @@ export default function AttendanceScreen({ onBack }) {
               <View style={{ flexDirection: 'row', gap: 6 }}>
                 <View style={{ flex: 1, backgroundColor: '#F8FAFC', borderRadius: 8, padding: 8, alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}>
                   <Text style={{ fontSize: 10, color: '#64748B', fontWeight: '700' }}>Worked</Text>
-                  <Text style={{ fontSize: 13, color: '#0F172A', fontWeight: '800' }}>{myReport.total_worked || 0}h</Text>
+                  <Text style={{ fontSize: 13, color: '#0F172A', fontWeight: '800' }}>{formatHoursText(myReport.total_worked)}</Text>
                 </View>
                 <View style={{ flex: 1, backgroundColor: '#F8FAFC', borderRadius: 8, padding: 8, alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}>
                   <Text style={{ fontSize: 10, color: '#64748B', fontWeight: '700' }}>Payable</Text>
-                  <Text style={{ fontSize: 13, color: '#4F46E5', fontWeight: '800' }}>{myReport.total_payable_hours || 0}h</Text>
+                  <Text style={{ fontSize: 13, color: '#4F46E5', fontWeight: '800' }}>{formatHoursText(myReport.total_payable_hours)}</Text>
                 </View>
                 <View style={{ flex: 1, backgroundColor: '#F8FAFC', borderRadius: 8, padding: 8, alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0' }}>
                   <Text style={{ fontSize: 10, color: '#64748B', fontWeight: '700' }}>1 Day</Text>
