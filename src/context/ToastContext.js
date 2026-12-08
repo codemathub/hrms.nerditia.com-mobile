@@ -21,39 +21,11 @@ const ToastContext = createContext({
   confirm: async () => false,
 })
 
-const TOAST_VARIANTS = {
-  success: {
-    bg: '#FFFFFF',
-    border: '#A7F3D0',
-    accent: '#10B981',
-    iconBg: '#ECFDF5',
-    icon: 'checkmark-circle',
-    defaultTitle: 'Success',
-  },
-  error: {
-    bg: '#FFFFFF',
-    border: '#FECACA',
-    accent: '#EF4444',
-    iconBg: '#FEF2F2',
-    icon: 'close-circle',
-    defaultTitle: 'Error',
-  },
-  warning: {
-    bg: '#FFFFFF',
-    border: '#FDE68A',
-    accent: '#F59E0B',
-    iconBg: '#FFFBEB',
-    icon: 'warning',
-    defaultTitle: 'Attention',
-  },
-  info: {
-    bg: '#FFFFFF',
-    border: '#C7D2FE',
-    accent: '#4F46E5',
-    iconBg: '#EEF2FF',
-    icon: 'information-circle',
-    defaultTitle: 'Notice',
-  },
+const TOAST_ICONS = {
+  success: { icon: 'checkmark-circle', color: '#34D399' },
+  error: { icon: 'alert-circle', color: '#F87171' },
+  warning: { icon: 'warning', color: '#FBBF24' },
+  info: { icon: 'information-circle', color: '#93C5FD' },
 }
 
 export function ToastProvider({ children }) {
@@ -78,15 +50,15 @@ export function ToastProvider({ children }) {
   }, [anim])
 
   const show = useCallback(
-    ({ type = 'info', title, message, duration = 3200 }) => {
+    ({ type = 'info', title, message, duration = 2400 }) => {
       if (!message && !title) return
       if (timerRef.current) clearTimeout(timerRef.current)
       setToast({ type, title, message })
       anim.setValue(0)
-      Animated.spring(anim, {
+      Animated.timing(anim, {
         toValue: 1,
-        tension: 90,
-        friction: 11,
+        duration: 190,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start()
       timerRef.current = setTimeout(hide, duration)
@@ -143,15 +115,15 @@ export function ToastProvider({ children }) {
 
   const api = {
     show,
-    success: (message, title) => show({ type: 'success', title, message }),
-    error: (message, title) => show({ type: 'error', title, message, duration: 4000 }),
-    warning: (message, title) => show({ type: 'warning', title, message, duration: 3800 }),
-    info: (message, title) => show({ type: 'info', title, message }),
+    success: (message, title) => show({ type: 'success', title, message, duration: 2400 }),
+    error: (message, title) => show({ type: 'error', title, message, duration: 3200 }),
+    warning: (message, title) => show({ type: 'warning', title, message, duration: 2800 }),
+    info: (message, title) => show({ type: 'info', title, message, duration: 2200 }),
     confirm,
   }
 
-  const v = TOAST_VARIANTS[toast?.type] || TOAST_VARIANTS.info
-  const topOffset = Platform.OS === 'ios' ? 54 : (StatusBar.currentHeight || 24) + 10
+  const iconMeta = TOAST_ICONS[toast?.type] || TOAST_ICONS.info
+  const bottomOffset = Platform.OS === 'ios' ? 36 : 24
 
   return (
     <ToastContext.Provider value={api}>
@@ -162,13 +134,13 @@ export function ToastProvider({ children }) {
           style={[
             styles.portal,
             {
-              top: topOffset,
+              bottom: bottomOffset,
               opacity: anim,
               transform: [
                 {
                   translateY: anim.interpolate({
                     inputRange: [0, 1],
-                    outputRange: [-24, 0],
+                    outputRange: [18, 0],
                   }),
                 },
               ],
@@ -178,23 +150,12 @@ export function ToastProvider({ children }) {
           <TouchableOpacity
             activeOpacity={0.92}
             onPress={hide}
-            style={[styles.card, { backgroundColor: v.bg, borderColor: v.border }]}
+            style={styles.snackbar}
           >
-            <View style={[styles.accentBar, { backgroundColor: v.accent }]} />
-            <View style={[styles.iconWrap, { backgroundColor: v.iconBg }]}>
-              <Ionicons name={v.icon} size={20} color={v.accent} />
-            </View>
-            <View style={styles.textCol}>
-              <Text style={styles.title} numberOfLines={1}>
-                {toast.title || v.defaultTitle}
-              </Text>
-              {!!toast.message && (
-                <Text style={styles.message} numberOfLines={3}>
-                  {toast.message}
-                </Text>
-              )}
-            </View>
-            <Ionicons name="close" size={16} color="#94A3B8" style={{ marginLeft: 6 }} />
+            <Ionicons name={iconMeta.icon} size={18} color={iconMeta.color} />
+            <Text style={styles.snackbarText} numberOfLines={2}>
+              {toast.message || toast.title}
+            </Text>
           </TouchableOpacity>
         </Animated.View>
       )}
@@ -270,52 +231,36 @@ export function useConfirm() {
 const styles = StyleSheet.create({
   portal: {
     position: 'absolute',
-    left: 14,
-    right: 14,
+    left: 16,
+    right: 16,
+    alignItems: 'center',
     zIndex: 9999,
     elevation: 20,
   },
-  card: {
+  snackbar: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#0F172A',
     borderRadius: 14,
     borderWidth: 1,
-    paddingVertical: 11,
-    paddingRight: 12,
-    paddingLeft: 0,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    maxWidth: 420,
+    width: '100%',
     shadowColor: '#0F172A',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.14,
-    shadowRadius: 16,
-    elevation: 8,
-    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 14,
+    elevation: 10,
   },
-  accentBar: {
-    width: 4,
-    alignSelf: 'stretch',
-    marginRight: 10,
-  },
-  iconWrap: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 10,
-  },
-  textCol: {
+  snackbarText: {
     flex: 1,
-  },
-  title: {
     fontSize: 13.5,
-    fontWeight: '700',
-    color: '#0F172A',
-  },
-  message: {
-    fontSize: 12.5,
-    color: '#475569',
-    marginTop: 1,
-    lineHeight: 17,
+    fontWeight: '600',
+    color: '#F8FAFC',
+    lineHeight: 18,
   },
   dialogBackdrop: {
     flex: 1,
